@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Кря Cheker — APK / VR Static Scanner</title>
+  <style>
+    :root {
+      --bg: #0c0f15;
+      --panel: #141923;
+      --panel-2: #1b2230;
+      --line: #2a3448;
+      --text: #eef2f7;
+      --muted: #9aa7bd;
+      --duck: #f7c627;
+      --duck-orange: #ea7a1e;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 24px 16px 64px; }
+    header {
+      display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px;
+    }
+    .badge {
+      background: var(--duck); color: #141414; font-weight: 800; font-size: 12px;
+      padding: 2px 8px; border-radius: 999px; margin-left: 8px; vertical-align: middle;
+    }
+    h1 { margin: 0; font-size: 22px; }
+    .sub { color: var(--muted); font-size: 13px; }
+    .drop {
+      margin-top: 16px; border: 2px dashed var(--line); border-radius: 16px;
+      padding: 28px; text-align: center; background: var(--panel);
+    }
+    .drop.drag { border-color: var(--duck); background: #1a1f2b; }
+    .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+    button, .btn {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+      border-radius: 10px; padding: 9px 14px; font-size: 14px; cursor: pointer;
+    }
+    button.primary { background: var(--duck); color: #121212; border-color: var(--duck); font-weight: 700; }
+    .grid { display: grid; grid-template-columns: 310px 1fr; gap: 16px; margin-top: 18px; }
+    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+    .queue-item {
+      padding: 10px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; margin-bottom: 8px;
+      background: var(--panel-2);
+    }
+    .queue-item.active { border-color: var(--duck); }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .pill.ok { background: rgba(34,197,94,.16); color: #86efac; }
+    .pill.warn { background: rgba(245,158,11,.16); color: #fcd34d; }
+    .pill.bad { background: rgba(239,68,68,.18); color: #fca5a5; }
+    .finding { border-left: 3px solid var(--warn); background: var(--panel-2); padding: 10px 12px; border-radius: 8px; margin-bottom: 10px; }
+    .finding.bad { border-left-color: var(--bad); }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+    pre { background: #0b0e14; border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow: auto; max-height: 300px; }
+    .muted { color: var(--muted); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <svg width="56" height="56" viewBox="0 0 120 120" aria-label="Кря Cheker mascot">
+        <circle cx="60" cy="56" r="34" fill="#f7c627" stroke="#111" stroke-width="5"/>
+        <rect x="28" y="42" width="28" height="20" rx="5" fill="#fff7cc" stroke="#111" stroke-width="4.5"/>
+        <rect x="64" y="42" width="28" height="20" rx="5" fill="#fff7cc" stroke="#111" stroke-width="4.5"/>
+        <line x1="56" y1="52" x2="64" y2="52" stroke="#111" stroke-width="4.5"/>
+        <circle cx="42" cy="52" r="4" fill="#111"/>
+        <circle cx="78" cy="52" r="4" fill="#111"/>
+        <ellipse cx="60" cy="69" rx="16" ry="9" fill="#ea7a1e" stroke="#111" stroke-width="4"/>
+        <rect x="24" y="80" width="72" height="28" rx="6" fill="#9aa7bd" stroke="#111" stroke-width="4.5"/>
+        <circle cx="60" cy="94" r="6" fill="#fff" stroke="#111" stroke-width="3"/>
+      </svg>
+      <div>
+        <h1>Кря Cheker <span class="badge">Кря!</span></h1>
+        <div class="sub">Локальный статический сканер APK, XAPK, APKS и ZIP · Без отправки данных на сервер</div>
+      </div>
+    </header>
+
+    <section id="dropZone" class="drop">
+      <div><strong>Перетащите APK, XAPK, APKS, ZIP или папку сюда</strong></div>
+      <div class="muted">Рекурсивный разбор вложенных архивов, проверка манифеста и опасных строк</div>
+      <div class="actions">
+        <label class="btn primary">
+          Выбрать файлы
+          <input id="fileInput" type="file" multiple accept=".apk,.xapk,.apks,.aab,.zip,.jar,.txt,.sh,.smali,.xml" hidden />
+        </label>
+        <label class="btn">
+          Выбрать папку
+          <input id="dirInput" type="file" webkitdirectory directory multiple hidden />
+        </label>
+        <button id="exportMd" type="button">Копировать отчёт (MD)</button>
+        <button id="exportJson" type="button">Скачать JSON</button>
+      </div>
+    </section>
+
+    <div class="grid">
+      <aside class="card">
+        <div class="muted" style="margin-bottom:8px;">Очередь проверки (<span id="queueCount">0</span>)</div>
+        <div id="queueList"></div>
+      </aside>
+      <main id="reportView" class="card">
+        <div class="muted">Выберите или добавьте файл для проверки.</div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const RULES = [
+      { id: "DD_WIPE", sev: "bad", score: 45, re: /\bdd\b[^\n]{0,80}\bof=\/dev\/(block|mmcblk|sd)/i, title: "Запись через dd в блочное устройство" },
+      { id: "PARTITION_REF", sev: "bad", score: 35, re: /\/dev\/block\/(bootdevice\/by-name\/)?(persist|efs|modem|abl|xbl|cdt|frp|param)/i, title: "Обращение к критическим разделам (persist/efs/abl)" },
+      { id: "RM_RF_ROOT", sev: "bad", score: 40, re: /\brm\s+-rf\s+(\/|\/system|\/vendor|\/data|\/persist)/i, title: "Рекурсивное удаление системных директорий" },
+      { id: "FLASH_CMD", sev: "bad", score: 35, re: /\b(fastboot|flash_image|mtd_write|mkfs\.[a-z0-9]+)\b/i, title: "Команды прошивки или форматирования" },
+      { id: "SU_EXEC", sev: "warn", score: 15, re: /(\/system\/x?bin\/su|\bsu\s+-c\b)/i, title: "Запрос или запуск root-оболочки (su)" },
+      { id: "INSECURE_HTTP", sev: "warn", score: 10, re: /http:\/\/[a-z0-9.-]+\.[a-z]{2,}/i, title: "Незащищённый HTTP-адрес" }
+    ];
+
+    const state = { items: [], activeId: null };
+    const $ = (s) => document.querySelector(s);
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    function parseZipEntries(bytes) {
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      let eocd = -1;
+      for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+        if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      }
+      if (eocd === -1) return null;
+      const total = view.getUint16(eocd + 10, true);
+      let cdOffset = view.getUint32(eocd + 16, true);
+      const entries = [];
+      for (let i = 0; i < total; i++) {
+        if (cdOffset + 46 > bytes.length || view.getUint32(cdOffset, true) !== 0x02014b50) break;
+        const method = view.getUint16(cdOffset + 10, true);
+        const compSize = view.getUint32(cdOffset + 20, true);
+        const nameLen = view.getUint16(cdOffset + 28, true);
+        const extraLen = view.getUint16(cdOffset + 30, true);
+        const commentLen = view.getUint16(cdOffset + 32, true);
+        const localOffset = view.getUint32(cdOffset + 42, true);
+        const name = new TextDecoder("utf-8", { fatal: false }).decode(bytes.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
+        entries.push({ name, method, compSize, localOffset });
+        cdOffset += 46 + nameLen + extraLen + commentLen;
+      }
+      return entries;
+    }
+
+    async function extractEntry(bytes, entry) {
+      const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const p = entry.localOffset;
+      if (p + 30 > bytes.length || v.getUint32(p, true) !== 0x04034b50) return null;
+      const nameLen = v.getUint16(p + 26, true);
+      const extraLen = v.getUint16(p + 28, true);
+      const start = p + 30 + nameLen + extraLen;
+      const slice = bytes.subarray(start, start + entry.compSize);
+      if (entry.method === 0) return slice;
+      if (entry.method === 8 && typeof DecompressionStream !== "undefined") {
+        try {
+          const ds = new DecompressionStream("deflate-raw");
+          const writer = ds.writable.getWriter();
+          writer.write(slice);
+          writer.close();
+          const buf = await new Response(ds.readable).arrayBuffer();
+          return new Uint8Array(buf);
+        } catch { return null; }
+      }
+      return null;
+    }
+
+    function scanText(path, text, findings) {
+      for (const r of RULES) {
+        const m = text.match(r.re);
+        if (m) findings.push({ rule: r.id, sev: r.sev, score: r.score, title: r.title, path, sample: m[0].slice(0, 140) });
+      }
+    }
+
+    async function processFile(file, parentLabel = "", depth = 0) {
+      const name = parentLabel ? `${parentLabel} → ${file.name}` : file.name;
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const findings = [];
+      const entries = parseZipEntries(bytes);
+      const fileList = [];
+
+      if (entries && depth < 3) {
+        let extractedTotal = 0;
+        for (const e of entries.slice(0, 400)) {
+          fileList.push(e.name);
+          const lower = e.name.toLowerCase();
+          if (lower.endsWith(".apk") || (lower.endsWith(".zip") && depth < 2)) {
+            const raw = await extractEntry(bytes, e);
+            if (raw && raw.length < 120 * 1024 * 1024) {
+              await processFile(new File([raw], e.name), name, depth + 1);
+            }
+            continue;
+          }
+          if (e.compSize > 0 && e.compSize < 2 * 1024 * 1024 && extractedTotal < 12 * 1024 * 1024) {
+            if (/\.(sh|py|js|xml|json|txt|cfg|prop|dex|smali)$/i.test(lower) || lower === "androidmanifest.xml") {
+              const raw = await extractEntry(bytes, e);
+              if (raw) {
+                extractedTotal += raw.length;
+                const txt = new TextDecoder("latin1").decode(raw.subarray(0, 250000));
+                scanText(e.name, txt, findings);
+              }
+            }
+          }
+        }
+      } else {
+        const txt = new TextDecoder("latin1").decode(bytes.subarray(0, 500000));
+        scanText(file.name, txt, findings);
+      }
+
+      const risk = Math.min(100, findings.reduce((a, f) => a + f.score, 0));
+      const verdict = risk >= 40 ? "bad" : risk >= 15 ? "warn" : "ok";
+      const record = {
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Math.random()),
+        name, size: file.size, entriesCount: fileList.length, fileList: fileList.slice(0, 120),
+        findings, risk, verdict, scannedAt: new Date().toISOString()
+      };
+      state.items.unshift(record);
+      if (!state.activeId) state.activeId = record.id;
+      render();
+    }
+
+    function render() {
+      $("#queueCount").textContent = state.items.length;
+      $("#queueList").innerHTML = state.items.map((it) => `
+        <div class="queue-item ${it.id === state.activeId ? "active" : ""}" data-id="${it.id}">
+          <div style="display:flex;justify-content:space-between;gap:8px;">
+            <strong style="font-size:13px;word-break:break-all;">${esc(it.name)}</strong>
+            <span class="pill ${it.verdict}">${it.risk}</span>
+          </div>
+          <div class="muted">${(it.size / 1024).toFixed(1)} KB · находок: ${it.findings.length}</div>
+        </div>
+      `).join("");
+
+      document.querySelectorAll(".queue-item").forEach((el) => {
+        el.onclick = () => { state.activeId = el.dataset.id; render(); };
+      });
+
+      const active = state.items.find((x) => x.id === state.activeId);
+      if (!active) return;
+      const label = active.verdict === "bad" ? "Опасно (риск брика)" : active.verdict === "warn" ? "Подозрительно" : "Безопасно по правилам";
+      $("#reportView").innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+          <div>
+            <h2 style="margin:0;font-size:18px;">${esc(active.name)}</h2>
+            <div class="muted">Записей в архиве: ${active.entriesCount} · Risk Score: ${active.risk}/100</div>
+          </div>
+          <span class="pill ${active.verdict}">${label}</span>
+        </div>
+        <h3 style="font-size:15px;margin-top:16px;">Находки (${active.findings.length})</h3>
+        ${active.findings.length ? active.findings.map((f) => `
+          <div class="finding ${f.sev}">
+            <div><strong>${esc(f.title)}</strong> <span class="muted">(${esc(f.path)})</span></div>
+            <code>${esc(f.sample)}</code>
+          </div>
+        `).join("") : '<div class="muted">Опасных паттернов из справочника не найдено.</div>'}
+        <h3 style="font-size:15px;margin-top:16px;">Файлы внутри</h3>
+        <pre>${esc(active.fileList.join("\n") || "Список недоступен (не ZIP/APK)")}</pre>
+      `;
+    }
+
+    async function handleFiles(fileList) {
+      for (const f of Array.from(fileList || [])) {
+        await processFile(f);
+      }
+    }
+
+    $("#fileInput").onchange = (e) => handleFiles(e.target.files);
+    $("#dirInput").onchange = (e) => handleFiles(e.target.files);
+    const dz = $("#dropZone");
+    dz.ondragover = (e) => { e.preventDefault(); dz.classList.add("drag"); };
+    dz.ondragleave = () => dz.classList.remove("drag");
+    dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove("drag"); handleFiles(e.dataTransfer.files); };
+
+    $("#exportJson").onclick = () => {
+      const blob = new Blob([JSON.stringify(state.items, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "krya-cheker-report.json";
+      a.click();
+    };
+
+    $("#exportMd").onclick = async () => {
+      const md = state.items.map((it) =>
+        `## ${it.name}\n- Risk: ${it.risk}/100\n- Находок: ${it.findings.length}\n` +
+        it.findings.map((f) => `  - [${f.rule}] ${f.path}: \`${f.sample}\``).join("\n")
+      ).join("\n\n");
+      await navigator.clipboard.writeText(md || "Нет данных");
+      alert("Markdown-отчёт скопирован");
+    };
+  </script>
+</body>
+</html>
